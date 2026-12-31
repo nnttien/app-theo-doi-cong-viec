@@ -22,3 +22,7 @@ Người dùng yêu cầu làm luôn cả app thay vì dừng sau từng giai đ
 - Baseline Profile, đo mở nguội và độ mượt trên máy thật.
 - Test migration: mới có schema bản 1 nên chưa cần, bắt buộc khi lên bản 2.
 - Test ảnh chụp chỉ để xem bằng mắt (nhánh `anh-chup`), chưa so tự động.
+
+## Đã kiểm tra tự động
+
+Test lõi, lint và test trên máy ảo Android 13 (gồm báo đúng giờ, tiếng nền, sao lưu, bản release qua R8) đều qua ngày 31/12/2026. Khóa ký đọc từ secret `KEYSTORE_BASE64` và `KEYSTORE_PASSWORD`.
