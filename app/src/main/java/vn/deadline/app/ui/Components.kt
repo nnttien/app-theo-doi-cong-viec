@@ -177,11 +177,15 @@ fun SwipeDone(onDone: () -> Unit, modifier: Modifier = Modifier, content: @Compo
 }
 
 @Composable
-fun Sheet(onClose: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+fun Sheet(onClose: () -> Unit, footer: (@Composable ColumnScope.() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
     ModalBottomSheet(onClose, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), shape = Shape.sheet, containerColor = colors.surface,
         contentColor = colors.ink, scrimColor = Color(0x990A0E1A),
         dragHandle = { Box(Modifier.padding(top = 12.dp, bottom = 14.dp).size(36.dp, 4.dp).clip(CircleShape).background(colors.line)) }) {
-        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 24.dp), content = content)
+        Column(Modifier.fillMaxWidth().imePadding()) {
+            Column(Modifier.weight(1f, false).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = if (footer == null) 24.dp else 8.dp), content = content)
+            // Đáy cố định: nút Lưu luôn thấy kể cả khi bàn phím đang mở.
+            footer?.let { Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 16.dp), content = it) }
+        }
     }
 }
 

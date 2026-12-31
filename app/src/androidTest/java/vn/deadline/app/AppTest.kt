@@ -66,7 +66,7 @@ class AppTest {
         rule.onNodeWithTag("cau").performTextInput("học tiếng anh từ 21h-22h, từ ngày 6/1 -> 9/1")
         waitText("Lưu 4 buổi")
         shot("03-nhap-cau")
-        rule.onNodeWithTag("luu").performScrollTo().performClick()
+        rule.onNodeWithTag("luu").performClick()
         waitText("Đã lưu 4 buổi")
         val e = snap().events.single()
         assertEquals(4, OccurrenceExpander.count(e.freq, e.byDays, e.startDate, e.untilDate)); assertEquals(1260, e.startMin)
@@ -80,13 +80,13 @@ class AppTest {
         rule.onNodeWithText("Tạo dự án").performClick()
         rule.waitUntil(5_000) { rule.onAllNodesWithTag("tenDuAn").fetchSemanticsNodes().isNotEmpty() }
         rule.onNodeWithTag("tenDuAn").performTextInput("Đồ án web")
-        rule.onNodeWithTag("luuDuAn").performScrollTo().performClick()
+        rule.onNodeWithTag("luuDuAn").performClick()
         waitText("Thêm việc nhỏ vào dự án")
         rule.onNodeWithText("Thêm việc nhỏ vào dự án").performClick()
         rule.waitUntil(5_000) { rule.onAllNodesWithTag("ten").fetchSemanticsNodes().isNotEmpty() }
         rule.onNodeWithTag("ten").performTextInput("Vẽ sơ đồ dữ liệu")
         shot("09-viec-nho")
-        rule.onNodeWithTag("luuViec").performScrollTo().performClick()
+        rule.onNodeWithTag("luuViec").performClick()
         waitText("Vẽ sơ đồ dữ liệu")
         val s = snap()
         val t = s.tasks.single()
@@ -209,7 +209,7 @@ class AppTest {
     @Test fun xepLichVaCaiDat() {
         demo(); launch(); waitText("Còn", true)
         tab("Deadline"); rule.onNodeWithText("Xếp lại lịch").performScrollTo().performClick(); waitText("Áp dụng"); shot("11-xep-lich")
-        rule.onNodeWithText("Áp dụng").performScrollTo().performClick()
+        rule.onNodeWithText("Áp dụng").performClick()
         rule.waitUntil(5_000) { snap().sessions.isNotEmpty() }
         tab("Hôm nay"); rule.onNodeWithContentDescription("Cài đặt").performClick(); waitText("Giờ cố định"); shot("12-cai-dat")
         rule.onNodeWithText("Kiểm tra thông báo").performClick(); waitText("Quyền thông báo"); shot("13-kiem-tra")

@@ -93,7 +93,22 @@ private fun QuickAddSheet(vm: AppVm, s: Snapshot, initial: String) {
     val catC = k.cat(category?.colorKey)
     val offsets = remind ?: if (d?.isTask == true) Defaults.deadlineOffsets else listOf(15)
 
-    Sheet({ vm.sheet = null }) {
+    val need = if (d == null) emptySet() else if (edited == null) (parsed as? ParseResult.NeedsInput)?.missing.orEmpty() else missing(d)
+    val count = d?.count
+    val footer: (@Composable ColumnScope.() -> Unit)? = if (d == null) null else { {
+        val label = when { d.isTask -> if (d.dates.size > 1) "Lưu ${d.dates.size} deadline" else "Lưu deadline"; count == null -> "Lưu lịch lặp"; count > 1 -> "Lưu $count buổi"; else -> "Lưu" }
+        Btn(label, Modifier.fillMaxWidth().padding(top = 14.dp).testTag("luu"), enabled = need.isEmpty() && category != null && parsedText == text) {
+            val c = category ?: return@Btn
+            vm.run {
+                failed = false
+                val saved = try { vm.repo.saveDraft(d, c.id, offsets, text, cat != null) } catch (e: Exception) { failed = true; throw e }
+                vm.sheet = null
+                vm.notice = Notice(label.replaceFirst("Lưu", "Đã lưu").trim(), "Hoàn tác") { vm.repo.undo(saved) }
+            }
+        }
+    } }
+
+    Sheet({ vm.sheet = null }, footer) {
         val spans = parsed?.spans.orEmpty().takeIf { parsedText == text }.orEmpty()
         val paint = VisualTransformation { src ->
             TransformedText(buildAnnotatedString {
@@ -119,8 +134,6 @@ private fun QuickAddSheet(vm: AppVm, s: Snapshot, initial: String) {
             }
             return@Sheet
         }
-        val need = if (edited == null) (parsed as? ParseResult.NeedsInput)?.missing.orEmpty() else missing(d)
-        val count = d.count
         val name = d.title.ifBlank { "Chưa có tên" }
         Row(Modifier.fillMaxWidth().padding(top = 14.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
             Heading(if (!d.isTask && count != null && count > 1) "$count buổi ${name.replaceFirstChar { it.lowercaseChar() }}" else name, Modifier.weight(1f).padding(end = 8.dp))
@@ -152,16 +165,6 @@ private fun QuickAddSheet(vm: AppVm, s: Snapshot, initial: String) {
         if (edited == null) (parsed as? ParseResult.Ready)?.warnings?.forEach { Muted(it.text, Modifier.padding(top = 4.dp)) }
         if (!notificationsOn() && !silent) Tx("Thông báo đang tắt: việc sẽ được lưu nhưng không được nhắc.", T.label, k.danger, Modifier.padding(top = 6.dp))
         if (failed) Tx("Chưa lưu được. Thử lại", T.strong, k.danger, Modifier.padding(top = 6.dp))
-        val label = when { d.isTask -> if (d.dates.size > 1) "Lưu ${d.dates.size} deadline" else "Lưu deadline"; count == null -> "Lưu lịch lặp"; count > 1 -> "Lưu $count buổi"; else -> "Lưu" }
-        Btn(label, Modifier.fillMaxWidth().padding(top = 14.dp).testTag("luu"), enabled = need.isEmpty() && category != null && parsedText == text) {
-            val c = category ?: return@Btn
-            vm.run {
-                failed = false
-                val saved = try { vm.repo.saveDraft(d, c.id, offsets, text, cat != null) } catch (e: Exception) { failed = true; throw e }
-                vm.sheet = null
-                vm.notice = Notice(label.replaceFirst("Lưu", "Đã lưu").trim(), "Hoàn tác") { vm.repo.undo(saved) }
-            }
-        }
     }
     if (d != null) when (ask) {
         Ask.DATE -> DateDialog(d.dates.firstOrNull() ?: today, { ask = null }) { edited = withDate(d, it) }
@@ -230,25 +233,7 @@ private fun EventSheet(vm: AppVm, s: Snapshot, x: SheetKind.EventEdit) {
     val close = { vm.sheet = null }
     val cat = if (picked) e.categoryId else Classifier.pick(e.title, s.categories, s.memory)?.id ?: e.categoryId
     val done = old != null && s.states.any { it.eventId == old.id && it.date == x.date && it.state == OccState.DONE }
-    Sheet(close) {
-        Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-            Heading(if (old == null) "Lịch mới" else "Lịch", Modifier.weight(1f)); CatTag(s.catName(cat), s.catKey(cat)) { ask = Ask.CATEGORY }
-        }
-        Input(e.title, { e = e.copy(title = it) }, "Tên việc", Modifier.padding(top = 8.dp))
-        FieldRow("Ngày", Fmt.full(e.startDate)) { ask = Ask.DATE }
-        SwitchRow("Cả ngày", e.allDay) { e = if (it) e.copy(allDay = true, startMin = null, durationMin = 1440) else e.copy(allDay = false, startMin = 480, durationMin = 60) }
-        if (!e.allDay) {
-            FieldRow("Bắt đầu", Fmt.time(e.startMin ?: 480)) { ask = Ask.TIME }
-            FieldRow("Thời lượng", "${Fmt.dur(e.durationMin)}, ${Fmt.range(e.startMin ?: 480, e.durationMin)}") { ask = Ask.LENGTH }
-        }
-        FieldRow("Lặp", Fmt.repeat(e.freq, e.byDays)) { ask = Ask.REPEAT }
-        if (e.freq != Freq.NONE) FieldRow("Kết thúc", e.untilDate?.let(Fmt::full) ?: "Không có ngày kết thúc") { ask = Ask.UNTIL }
-        FieldRow("Nhắc", if (e.allDay) "Không nhắc" else Fmt.remind(e.reminderOffsets), last = true) { if (!e.allDay) ask = Ask.REMIND }
-        Input(e.note, { e = e.copy(note = it) }, "Ghi chú", single = false)
-        if (old != null) Row(Modifier.padding(top = 10.dp), Arrangement.spacedBy(8.dp)) {
-            Btn(if (done) "Bỏ đánh dấu" else "Đã xong", Modifier.weight(1f), primary = false, bg = colors.background) { vm.run { vm.repo.setDone(ItemKind.EVENT, old.id, x.date, !done) }; close() }
-            Btn("Tập trung", Modifier.weight(1f), primary = false, bg = colors.background) { vm.sheet = SheetKind.FocusSetup(eventId = old.id, title = old.title, categoryId = old.categoryId) }
-        }
+    Sheet(close, {
         Row(Modifier.padding(top = 10.dp), Arrangement.spacedBy(8.dp)) {
             if (old != null) Btn("Xóa", Modifier.width(104.dp), primary = false, danger = true, bg = colors.background) {
                 val del = { sc: Scope ->
@@ -275,6 +260,25 @@ private fun EventSheet(vm: AppVm, s: Snapshot, x: SheetKind.EventEdit) {
                     if (old.freq == Freq.NONE) save(Scope.ALL) else scope = save
                 }
             }
+        }
+    }) {
+        Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+            Heading(if (old == null) "Lịch mới" else "Lịch", Modifier.weight(1f)); CatTag(s.catName(cat), s.catKey(cat)) { ask = Ask.CATEGORY }
+        }
+        Input(e.title, { e = e.copy(title = it) }, "Tên việc", Modifier.padding(top = 8.dp))
+        FieldRow("Ngày", Fmt.full(e.startDate)) { ask = Ask.DATE }
+        SwitchRow("Cả ngày", e.allDay) { e = if (it) e.copy(allDay = true, startMin = null, durationMin = 1440) else e.copy(allDay = false, startMin = 480, durationMin = 60) }
+        if (!e.allDay) {
+            FieldRow("Bắt đầu", Fmt.time(e.startMin ?: 480)) { ask = Ask.TIME }
+            FieldRow("Thời lượng", "${Fmt.dur(e.durationMin)}, ${Fmt.range(e.startMin ?: 480, e.durationMin)}") { ask = Ask.LENGTH }
+        }
+        FieldRow("Lặp", Fmt.repeat(e.freq, e.byDays)) { ask = Ask.REPEAT }
+        if (e.freq != Freq.NONE) FieldRow("Kết thúc", e.untilDate?.let(Fmt::full) ?: "Không có ngày kết thúc") { ask = Ask.UNTIL }
+        FieldRow("Nhắc", if (e.allDay) "Không nhắc" else Fmt.remind(e.reminderOffsets), last = true) { if (!e.allDay) ask = Ask.REMIND }
+        Input(e.note, { e = e.copy(note = it) }, "Ghi chú", single = false)
+        if (old != null) Row(Modifier.padding(top = 10.dp), Arrangement.spacedBy(8.dp)) {
+            Btn(if (done) "Bỏ đánh dấu" else "Đã xong", Modifier.weight(1f), primary = false, bg = colors.background) { vm.run { vm.repo.setDone(ItemKind.EVENT, old.id, x.date, !done) }; close() }
+            Btn("Tập trung", Modifier.weight(1f), primary = false, bg = colors.background) { vm.sheet = SheetKind.FocusSetup(eventId = old.id, title = old.title, categoryId = old.categoryId) }
         }
     }
     scope?.let { f -> ScopeDialog("Áp dụng cho buổi nào?", { scope = null }) { f(it) } }
@@ -307,7 +311,16 @@ private fun TaskSheet(vm: AppVm, s: Snapshot, x: Task) {
     val close = { vm.sheet = null }
     val cat = if (picked) t.categoryId else Classifier.pick(t.title, s.categories, s.memory)?.id ?: t.categoryId
     val project = s.project(t.projectId)
-    Sheet(close) {
+    Sheet(close, {
+        Row(Modifier.padding(top = 10.dp), Arrangement.spacedBy(8.dp)) {
+            if (old != null) Btn("Xóa", Modifier.width(104.dp), primary = false, danger = true, bg = colors.background) { drop = true }
+            Btn("Lưu", Modifier.weight(1f).testTag("luuViec"), enabled = t.title.isNotBlank()) {
+                val v = t.copy(title = t.title.trim(), categoryId = cat)
+                vm.run { val id = vm.repo.saveTask(v); vm.notice = Notice("Đã lưu ${v.title}", if (old == null) "Hoàn tác" else null) { vm.repo.deleteTask(v.copy(id = id)) } }
+                close()
+            }
+        }
+    }) {
         Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
             Heading(if (old != null) "Việc" else if (project != null) "Việc nhỏ mới" else when (t.track) { Track.DAY -> "Việc nhỏ trong ngày"; Track.WEEK -> "Việc trong tuần"; else -> "Deadline mới" }, Modifier.weight(1f))
             CatTag(s.catName(cat), s.catKey(cat)) { ask = AskT.CATEGORY }
@@ -345,14 +358,6 @@ private fun TaskSheet(vm: AppVm, s: Snapshot, x: Task) {
         if (old != null) Row(Modifier.padding(top = 10.dp), Arrangement.spacedBy(8.dp)) {
             Btn(if (old.status == ItemStatus.DONE) "Mở lại" else "Đã xong", Modifier.weight(1f), primary = false, bg = colors.background) { vm.toggle(old); close() }
             Btn("Tập trung", Modifier.weight(1f), primary = false, bg = colors.background) { vm.sheet = SheetKind.FocusSetup(taskId = old.id, title = old.title, categoryId = old.categoryId) }
-        }
-        Row(Modifier.padding(top = 10.dp), Arrangement.spacedBy(8.dp)) {
-            if (old != null) Btn("Xóa", Modifier.width(104.dp), primary = false, danger = true, bg = colors.background) { drop = true }
-            Btn("Lưu", Modifier.weight(1f).testTag("luuViec"), enabled = t.title.isNotBlank()) {
-                val v = t.copy(title = t.title.trim(), categoryId = cat)
-                vm.run { val id = vm.repo.saveTask(v); vm.notice = Notice("Đã lưu ${v.title}", if (old == null) "Hoàn tác" else null) { vm.repo.deleteTask(v.copy(id = id)) } }
-                close()
-            }
         }
     }
     if (drop && old != null) Confirm("Xóa việc này?", old.title, "Xóa", { drop = false }, true) {
@@ -394,17 +399,7 @@ private fun ProjectSheet(vm: AppVm, s: Snapshot, x: Project) {
     val close = { vm.sheet = null }
     val today = LocalDate.now()
     val isNew = x.id == 0L
-    Sheet(close) {
-        Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-            Heading(if (isNew) "Dự án mới" else "Sửa dự án", Modifier.weight(1f)); CatTag(s.catName(p.categoryId), s.catKey(p.categoryId)) { ask = 3 }
-        }
-        Input(p.title, { p = p.copy(title = it) }, "Tên dự án", Modifier.padding(top = 8.dp).testTag("tenDuAn"))
-        Spacer(Modifier.height(6.dp))
-        val spans = listOf(14L, 30L, 60L)
-        Choices(listOf("2 tuần", "1 tháng", "2 tháng"), spans.indexOf(p.dueDate.toEpochDay() - p.startDate.toEpochDay())) { p = p.copy(dueDate = p.startDate.plusDays(spans[it])) }
-        FieldRow("Bắt đầu", Fmt.full(p.startDate)) { ask = 1 }
-        FieldRow("Hạn cuối", "${Fmt.full(p.dueDate)}, ${Fmt.daysLeft(today, p.dueDate)}", last = true) { ask = 2 }
-        Input(p.note, { p = p.copy(note = it) }, "Mục tiêu hoặc ghi chú", single = false)
+    Sheet(close, {
         Row(Modifier.padding(top = 14.dp), Arrangement.spacedBy(8.dp)) {
             if (!isNew) Btn("Xóa", Modifier.width(104.dp), primary = false, danger = true, bg = colors.background) { ask = 4 }
             Btn(if (isNew) "Tạo dự án" else "Lưu", Modifier.weight(1f).testTag("luuDuAn"), enabled = p.title.isNotBlank()) {
@@ -415,6 +410,17 @@ private fun ProjectSheet(vm: AppVm, s: Snapshot, x: Project) {
                 }
             }
         }
+    }) {
+        Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+            Heading(if (isNew) "Dự án mới" else "Sửa dự án", Modifier.weight(1f)); CatTag(s.catName(p.categoryId), s.catKey(p.categoryId)) { ask = 3 }
+        }
+        Input(p.title, { p = p.copy(title = it) }, "Tên dự án", Modifier.padding(top = 8.dp).testTag("tenDuAn"))
+        Spacer(Modifier.height(6.dp))
+        val spans = listOf(14L, 30L, 60L)
+        Choices(listOf("2 tuần", "1 tháng", "2 tháng"), spans.indexOf(p.dueDate.toEpochDay() - p.startDate.toEpochDay())) { p = p.copy(dueDate = p.startDate.plusDays(spans[it])) }
+        FieldRow("Bắt đầu", Fmt.full(p.startDate)) { ask = 1 }
+        FieldRow("Hạn cuối", "${Fmt.full(p.dueDate)}, ${Fmt.daysLeft(today, p.dueDate)}", last = true) { ask = 2 }
+        Input(p.note, { p = p.copy(note = it) }, "Mục tiêu hoặc ghi chú", single = false)
     }
     when (ask) {
         1 -> DateDialog(p.startDate, { ask = 0 }) { p = p.copy(startDate = it, dueDate = maxOf(p.dueDate, it)) }
@@ -466,8 +472,13 @@ private fun PlanSheet(vm: AppVm, s: Snapshot, st: Settings) {
     val plan = remember(s, st) { val now = LocalDateTime.now(); Planner.of(s, now, st.plan).plan(Planner.planTasks(s)) }
     fun line(w: WorkSession) = "${Fmt.dayDm(w.date)}, ${Fmt.range(w.startMin, w.durationMin)}".replaceFirstChar { it.uppercaseChar() }
     val noEstimate = s.tasks.filter { it.status == ItemStatus.OPEN && it.track == Track.DEADLINE && it.estimateMin == null && it.dueAt >= LocalDateTime.now() }
-    Sheet({ vm.sheet = null }) {
-        val n = plan.add.size + plan.move.size + plan.remove.size
+    val n = plan.add.size + plan.move.size + plan.remove.size
+    Sheet({ vm.sheet = null }, {
+        Row(Modifier.padding(top = 16.dp), Arrangement.spacedBy(8.dp)) {
+            Btn(if (n == 0) "Đóng" else "Bỏ qua", Modifier.weight(1f), primary = false, bg = colors.background) { vm.sheet = null }
+            if (n > 0) Btn("Áp dụng", Modifier.weight(1f)) { vm.run("Đã đổi $n phiên") { vm.repo.apply(plan) }; vm.sheet = null }
+        }
+    }) {
         Heading(if (n == 0) "Lịch đang ổn, không cần đổi" else "Đề xuất đổi $n phiên")
         @Composable fun part(name: String, rows: List<Pair<Long, String>>) {
             if (rows.isEmpty()) return
@@ -484,10 +495,6 @@ private fun PlanSheet(vm: AppVm, s: Snapshot, st: Settings) {
         if (noEstimate.isNotEmpty()) {
             Muted("Chưa xếp được vì chưa biết cần bao lâu:", Modifier.padding(top = 14.dp), T.body)
             noEstimate.take(5).forEach { t -> FieldRow(t.title, "Điền thời gian") { vm.sheet = SheetKind.TaskEdit(t) } }
-        }
-        Row(Modifier.padding(top = 16.dp), Arrangement.spacedBy(8.dp)) {
-            Btn(if (n == 0) "Đóng" else "Bỏ qua", Modifier.weight(1f), primary = false, bg = colors.background) { vm.sheet = null }
-            if (n > 0) Btn("Áp dụng", Modifier.weight(1f)) { vm.run("Đã đổi $n phiên") { vm.repo.apply(plan) }; vm.sheet = null }
         }
     }
 }

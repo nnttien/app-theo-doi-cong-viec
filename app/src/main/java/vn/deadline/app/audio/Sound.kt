@@ -91,7 +91,7 @@ class SoundPlayer(private val ctx: Context, private val prefs: Prefs, private va
 
     private suspend fun connect(): MediaController? = controller?.takeIf { it.isConnected } ?: run {
         val f = MediaController.Builder(ctx, SessionToken(ctx, ComponentName(ctx, SoundPlaybackService::class.java))).buildAsync()
-        val c = suspendCancellableCoroutine<MediaController?> { k -> f.addListener({ k.resume(runCatching { f.get() }.getOrNull()) }, ctx.mainExecutor) }
+        val c = suspendCancellableCoroutine<MediaController?> { k -> f.addListener({ k.resume(runCatching { f.get() }.getOrNull()) }, androidx.core.content.ContextCompat.getMainExecutor(ctx)) }
         c?.addListener(object : Player.Listener {
             override fun onIsPlayingChanged(isPlaying: Boolean) { _playing.value = if (isPlaying) c.currentMediaItem?.mediaId else null }
             override fun onPlayerError(error: PlaybackException) { _playing.value = null }
