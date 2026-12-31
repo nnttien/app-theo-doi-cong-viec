@@ -108,7 +108,7 @@ fun SettingsScreen(vm: AppVm, s: Snapshot, st: Settings) {
     time?.let { (n, v, f) -> TimeDialog(v, n, { time = null }) { m -> vm.set { f(it, m) } } }
     if (len == 1) DurationDialog("Tối đa mỗi ngày", { len = 0 }, listOf(60, 120, 180, 240, 300, 360, 480)) { m -> vm.set { it.copy(maxPerDay = m) } }
     if (len == 2) DurationDialog("Thời gian trống tối thiểu", { len = 0 }, listOf(30, 60, 120, 180, 240)) { m -> vm.set { it.copy(minFree = m) } }
-    cat?.let { CategoryEdit(vm, it) { cat = null } }
+    cat?.let { CategoryEdit(vm, s.categories, it) { cat = null } }
     preview?.let { b ->
         Confirm("Khôi phục bản này?", "Bản ngày ${Fmt.full(localTime(b.exportedAt).toLocalDate())}: ${b.events.size} lịch, ${b.tasks.size} việc, ${b.projects.size} dự án, ${b.focus.size} phiên tập trung.\n\nDữ liệu hiện tại trên máy sẽ bị thay hết.",
             "Thay dữ liệu", { preview = null }, true) { vm.run("Đã khôi phục") { vm.repo.restore(b) } }
@@ -116,7 +116,7 @@ fun SettingsScreen(vm: AppVm, s: Snapshot, st: Settings) {
 }
 
 @Composable
-private fun CategoryEdit(vm: AppVm, c0: Category, close: () -> Unit) {
+private fun CategoryEdit(vm: AppVm, all: List<Category>, c0: Category, close: () -> Unit) {
     var c by remember { mutableStateOf(c0) }
     val keys = listOf("school", "study", "project", "work", "health", "personal")
     val goals = listOf(null, 120, 300, 600, 900, 1200)
@@ -130,7 +130,7 @@ private fun CategoryEdit(vm: AppVm, c0: Category, close: () -> Unit) {
         Choices(goals.map { it?.let(Fmt::dur) ?: "Không đặt" }, goals.indexOf(c.weeklyGoalMin)) { c = c.copy(weeklyGoalMin = goals[it]) }
         Input(c.keywords, { c = c.copy(keywords = it) }, "Từ khóa, cách nhau bằng dấu phẩy", Modifier.padding(top = 8.dp), single = false)
         SwitchRow("Ẩn hạng mục", c.archived) { c = c.copy(archived = it) }
-        Btn("Lưu", Modifier.fillMaxWidth().padding(top = 12.dp), enabled = c.name.isNotBlank() && !(c.archived && vm.snap.value.categories.none { it.id != c.id && !it.archived })) {
+        Btn("Lưu", Modifier.fillMaxWidth().padding(top = 12.dp), enabled = c.name.isNotBlank() && !(c.archived && all.none { it.id != c.id && !it.archived })) {
             vm.run("Đã lưu ${c.name}") { vm.repo.saveCategory(c.copy(name = c.name.trim())) }; close()
         }
     }

@@ -406,7 +406,7 @@ private fun ProjectSheet(vm: AppVm, s: Snapshot, x: Project) {
                 vm.run {
                     val id = vm.repo.saveProject(p.copy(title = p.title.trim(), status = if (p.dueDate != x.dueDate) ItemStatus.OPEN else p.status))
                     vm.sheet = null
-                    if (isNew) { vm.snap.value; vm.pages = vm.pages + Page.ProjectDetail(id) }
+                    if (isNew) vm.pages = vm.pages + Page.ProjectDetail(id)
                 }
             }
         }
