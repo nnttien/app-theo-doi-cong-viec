@@ -34,6 +34,7 @@ fun notificationsOn(): Boolean {
 
 @Composable
 fun TodayScreen(vm: AppVm, s: Snapshot, st: Settings) {
+    val notify = notificationsOn()
     val now = rememberNow()
     val today = now.toLocalDate()
     val nowAbs = absMin(today, now.minuteOfDay)
@@ -58,7 +59,7 @@ fun TodayScreen(vm: AppVm, s: Snapshot, st: Settings) {
                 }
                 DayStrip(s, items, today, now.minuteOfDay, Modifier.padding(top = 16.dp))
             }
-            if (!notificationsOn()) item {
+            if (!notify) item {
                 Card(Modifier.padding(top = 12.dp)) {
                     Tx("Thông báo đang tắt", T.strong, colors.danger)
                     Tx("Việc vẫn được lưu nhưng bạn sẽ không được nhắc.", T.body, colors.ink)

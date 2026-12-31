@@ -3,6 +3,7 @@ plugins {
     alias(libs.plugins.compose)
     alias(libs.plugins.serialization)
     alias(libs.plugins.ksp)
+    alias(libs.plugins.room)
 }
 
 val keystorePath: String? = System.getenv("KEYSTORE_PATH")
@@ -43,7 +44,7 @@ android {
     lint { abortOnError = true; checkReleaseBuilds = false }
 }
 
-ksp { arg("room.schemaLocation", "$projectDir/schemas") }
+room { schemaDirectory("$projectDir/schemas") }
 
 dependencies {
     implementation(platform(libs.compose.bom))
