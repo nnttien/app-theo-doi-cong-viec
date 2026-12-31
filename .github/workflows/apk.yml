@@ -41,7 +41,14 @@ jobs:
         id: khoa
         env:
           KEY: ${{ secrets.KEYSTORE_BASE64 }}
+          PASS: ${{ secrets.KEYSTORE_PASSWORD }}
         run: |
+          thieu=""
+          [ -n "$KEY" ] || thieu="$thieu KEYSTORE_BASE64"
+          [ -n "$PASS" ] || thieu="$thieu KEYSTORE_PASSWORD"
+          if [ -n "$thieu" ] && [ "$GITHUB_EVENT_NAME" != pull_request ]; then
+            echo "::error title=Thiếu secret::GitHub không thấy:$thieu"; exit 1
+          fi
           if [ -n "$KEY" ]; then
             echo "$KEY" | base64 -d > "$RUNNER_TEMP/deadline.jks"
             echo "KEYSTORE_PATH=$RUNNER_TEMP/deadline.jks" >> "$GITHUB_ENV"
