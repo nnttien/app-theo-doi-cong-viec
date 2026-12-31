@@ -242,13 +242,11 @@ object SentenceParser {
         var weekly = false
         var daily = false
         var isTask = false
-        var task = false
 
         fun go(): ParseResult {
             for (m in rxTask.findAll(n.plain)) {
-                if (said(m.range, "nộp", "hạn chót", "hạn", "deadline", "trước ngày", "trước")) task = true
+                if (said(m.range, "nộp", "hạn chót", "hạn", "deadline", "trước ngày", "trước")) isTask = true
             }
-            isTask = task
             var problem: Pair<Field, String>? = null
             try { durations(); times() } catch (_: BadTime) { problem = Field.TIME to "Giờ này không đúng. Bạn muốn mấy giờ?" }
             try { dates() } catch (e: BadDate) {
